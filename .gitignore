@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+frontend/dist/
+backend/dist/
+*.tsbuildinfo
+
+# Environment files
+.env
+.env.*
+!.env.example
+!.env.test.example
+
+# Runtime uploads and generated assets
+backend/public/games/*
+!backend/public/games/.gitkeep
+
+# Test and tool output
+output/
+playwright-report/
+test-results/
+coverage/
+.playwright-cli/
+
+# Caches
+__pycache__/
+.pytest_cache/
+.vitest/
+.vite/
+.cache/
+
+# Logs and local process files
+*.log
+*.pid
+*.out
+*.err
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

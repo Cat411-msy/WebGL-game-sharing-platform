@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>游戏互评平台 - 预览</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f7fa;
+        }
+        .card-hover {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .game-image {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script>
+        // 模拟数据
+        const mockPreheatGames = [
+            {
+                id: 1,
+                title: '太空探险',
+                category: '冒险',
+                emoji: '🚀',
+                color: 'bg-blue-600',
+                description: '探索未知的宇宙空间，发现神秘的星球和外星生命。在浩瀚的宇宙中寻找人类新家园。',
+                click_count: 128,
+                interest_count: 45,
+            },
+            {
+                id: 2,
+                title: '像素地牢',
+                category: 'RPG',
+                emoji: '🏰',
+                color: 'bg-purple-600',
+                description: '经典像素风格的地牢探险游戏，收集装备、击败怪物、揭开地牢的秘密。',
+                click_count: 96,
+                interest_count: 32,
+            },
+            {
+                id: 3,
+                title: '极速赛车',
+                category: '竞速',
+                emoji: '🏎️',
+                color: 'bg-red-600',
+                description: '体验极速狂飙的快感，在各种赛道上展示你的驾驶技术，成为冠军车手！',
+                click_count: 156,
+                interest_count: 67,
+            },
+        ];
+
+        const mockPublishedGames = [
+            {
+                id: 4,
+                title: '方块消消乐',
+                category: '休闲',
+                emoji: '🧩',
+                color: 'bg-emerald-600',
+                description: '一款轻松有趣的消除类游戏，匹配相同颜色的方块获得高分！',
+                author_name: '李四',
+                average_score: 4.5,
+                rating_count: 28,
+            },
+            {
+                id: 5,
+                title: '射击大作战',
+                category: '动作',
+                emoji: '🎯',
+                color: 'bg-amber-600',
+                description: '刺激的射击游戏，消灭敌人，保护基地，成为最强战士！',
+                author_name: '王五',
+                average_score: 4.2,
+                rating_count: 19,
+            },
+            {
+                id: 6,
+                title: '农场物语',
+                category: '模拟',
+                emoji: '🌾',
+                color: 'bg-green-600',
+                description: '经营自己的农场，种植作物，养殖动物，打造梦想田园！',
+                author_name: '赵六',
+                average_score: 4.8,
+                rating_count: 35,
+            },
+        ];
+
+        // 状态管理
+        let state = {
+            user: null,
+            activeTab: 'preheat',
+            interestedGames: new Set(),
+            selectedGame: null,
+            showLogin: false,
+            preheatGames: [...mockPreheatGames],
+            publishedGames: [...mockPublishedGames],
+        };
+
+        // 渲染函数
+        function render() {
+            const root = document.getElementById('root');
+            root.innerHTML = `
+                ${renderNavbar()}
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-10">
+                    ${renderHeader()}
+                    ${renderTabs()}
+                    ${renderGameGrid()}
+                </div>
+                ${state.selectedGame ? renderModal() : ''}
+                ${state.showLogin ? renderLoginModal() : ''}
+            `;
+            attachEventListeners();
+        }
+
+        function renderNavbar() {
+            return `
+                <nav class="bg-white shadow-md fixed top-0 left-0 right-0 z-50">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div class="flex justify-between items-center h-16">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-pink-500 rounded-lg flex items-center justify-center">
+                                    <span class="text-white font-bold text-lg">G</span>
+                                </div>
+                                <span class="text-xl font-bold text-gray-800">游戏互评平台</span>
+                            </div>
+                            ${state.user ? `
+                                <div class="flex items-center space-x-4">
+                                    <div class="flex items-center space-x-2 pl-4 border-l border-gray-300">
+                                        <div class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-600 text-sm">
+                                            👤
+                                        </div>
+                                        <div class="text-sm">
+                                            <div class="font-medium text-gray-800">${state.user.name}</div>
+                                            <div class="text-xs text-gray-500">${state.user.role === 'teacher' ? '教师' : '学生'}</div>
+                                        </div>
+                                        <button onclick="handleLogout()" class="ml-2 px-3 py-1 text-sm text-gray-500 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                                            退出
+                                        </button>
+                                    </div>
+                                </div>
+                            ` : `
+                                <button onclick="handleShowLogin()" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors">
+                                    登录
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                </nav>
+            `;
+        }
+
+        function renderHeader() {
+            return `
+                <div class="mb-8">
+                    <h1 class="text-3xl font-bold text-gray-800 mb-2">游戏中心</h1>
+                    <p class="text-gray-600">探索精彩游戏，参与互评活动</p>
+                </div>
+            `;
+        }
+
+        function renderTabs() {
+            return `
+                <div class="flex space-x-4 mb-6">
+                    <button onclick="setActiveTab('preheat')" 
+                        class="px-6 py-2 rounded-lg font-medium transition-colors ${state.activeTab === 'preheat' ? 'bg-yellow-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-100'}">
+                        预热游戏 (${state.preheatGames.length})
+                    </button>
+                    <button onclick="setActiveTab('published')" 
+                        class="px-6 py-2 rounded-lg font-medium transition-colors ${state.activeTab === 'published' ? 'bg-green-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-100'}">
+                        已上线游戏 (${state.publishedGames.length})
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderGameGrid() {
+            const games = state.activeTab === 'preheat' ? state.preheatGames : state.publishedGames;
+            const isPreheat = state.activeTab === 'preheat';
+            
+            return `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    ${games.map(game => renderGameCard(game, isPreheat)).join('')}
+                </div>
+            `;
+        }
+
+        function renderGameCard(game, isPreheat) {
+            const isInterested = state.interestedGames.has(game.id);
+            
+            return `
+                <div class="bg-white rounded-xl shadow-md overflow-hidden card-hover cursor-pointer" onclick="handleCardClick(${game.id})">
+                    <div class="relative">
+                        <div class="w-full h-48 ${game.color} game-image text-white">
+                            ${game.emoji}
+                        </div>
+                        <div class="absolute top-3 left-3">
+                            <span class="px-2 py-1 rounded-full text-xs font-medium ${isPreheat ? 'bg-yellow-500 text-white' : 'bg-green-500 text-white'}">
+                                ${isPreheat ? '预热中' : '已上线'}
+                            </span>
+                        </div>
+                        <div class="absolute top-3 right-3">
+                            <span class="px-2 py-1 bg-white/90 rounded-full text-xs font-medium text-gray-700">
+                                ${game.category}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="p-4">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-2 truncate">${game.title}</h3>
+                        <p class="text-sm text-gray-600 mb-4 line-clamp-2">${game.description}</p>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-4">
+                                ${isPreheat ? `
+                                    <span class="flex items-center space-x-1 text-sm text-gray-500">
+                                        <span>👁️</span>
+                                        <span>${game.click_count}</span>
+                                    </span>
+                                    <span class="flex items-center space-x-1 text-sm text-gray-500">
+                                        <span>❤️</span>
+                                        <span>${game.interest_count}</span>
+                                    </span>
+                                ` : `
+                                    <span class="flex items-center space-x-1 text-sm text-yellow-500">
+                                        <span>⭐</span>
+                                        <span>${game.average_score.toFixed(1)}</span>
+                                    </span>
+                                    <span class="text-sm text-gray-500">${game.rating_count} 评分</span>
+                                `}
+                            </div>
+                            ${isPreheat ? `
+                                <button onclick="event.stopPropagation(); handleInterest(${game.id})" 
+                                    class="p-2 rounded-full transition-all ${isInterested ? 'bg-red-100 text-red-500' : 'bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-500'}">
+                                    ${isInterested ? '❤️' : '🤍'}
+                                </button>
+                            ` : ''}
+                        </div>
+                        ${!isPreheat ? `
+                            <button class="mt-4 w-full py-2 bg-gradient-to-r from-blue-500 to-pink-500 text-white rounded-lg flex items-center justify-center space-x-2 hover:from-blue-600 hover:to-pink-600 transition-colors">
+                                <span>▶️</span>
+                                <span>开始试玩</span>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderModal() {
+            const game = state.selectedGame;
+            const isPreheat = state.activeTab === 'preheat' || !game.author_name;
+            const isInterested = state.interestedGames.has(game.id);
+            
+            return `
+                <div class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+                    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+                        <div class="relative">
+                            <div class="w-full h-64 ${game.color} game-image text-white">
+                                ${game.emoji}
+                            </div>
+                            <button onclick="closeModal()" class="absolute top-4 right-4 w-10 h-10 bg-white rounded-full flex items-center justify-center text-gray-600 hover:text-gray-800 text-xl font-bold">
+                                ×
+                            </button>
+                            <div class="absolute top-4 left-4">
+                                <span class="px-3 py-1 rounded-full text-sm font-medium ${isPreheat ? 'bg-yellow-500 text-white' : 'bg-green-500 text-white'}">
+                                    ${isPreheat ? '预热中' : '已上线'}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="p-6">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <h1 class="text-3xl font-bold text-gray-800 mb-2">${game.title}</h1>
+                                    ${!isPreheat ? `<p class="text-gray-500">作者: ${game.author_name}</p>` : ''}
+                                </div>
+                                ${isPreheat ? `
+                                    <button onclick="handleInterest(${game.id}); closeModal();" 
+                                        class="px-4 py-2 rounded-lg transition-all ${isInterested ? 'bg-red-100 text-red-500' : 'bg-gray-100 text-gray-600 hover:bg-red-50'}">
+                                        <span class="mr-1">${isInterested ? '❤️' : '🤍'}</span>
+                                        <span>${isInterested ? '已感兴趣' : '感兴趣'}</span>
+                                    </button>
+                                ` : `
+                                    <div class="text-center">
+                                        <div class="text-3xl font-bold text-yellow-500">${game.average_score.toFixed(1)}</div>
+                                        <div class="text-sm text-gray-500">${game.rating_count} 评分</div>
+                                    </div>
+                                `}
+                            </div>
+                            <div class="flex items-center space-x-1 mb-4">
+                                ${[1,2,3,4,5].map(star => `
+                                    <span class="${star <= Math.round(game.average_score) ? 'text-yellow-400' : 'text-gray-300'} text-xl">
+                                        ⭐
+                                    </span>
+                                `).join('')}
+                            </div>
+                            <div class="border-t border-gray-200 pt-4 mb-6">
+                                <h2 class="text-lg font-semibold text-gray-800 mb-2">游戏简介</h2>
+                                <p class="text-gray-600 leading-relaxed">${game.description}</p>
+                            </div>
+                            ${isPreheat ? `
+                                <div class="bg-yellow-50 rounded-xl p-4">
+                                    <div class="flex items-start space-x-3">
+                                        <div class="w-8 h-8 bg-yellow-200 rounded-full flex items-center justify-center flex-shrink-0 text-yellow-700 font-bold">!</div>
+                                        <div>
+                                            <h3 class="font-medium text-yellow-800 mb-1">预热说明</h3>
+                                            <p class="text-sm text-yellow-700">该游戏目前处于预热阶段，暂无法试玩。点击"感兴趣"按钮关注游戏，上线后会第一时间通知您！</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            ` : `
+                                <div>
+                                    <h2 class="text-xl font-semibold text-gray-800 mb-4">游戏试玩</h2>
+                                    <div class="aspect-video bg-gray-900 rounded-xl flex items-center justify-center">
+                                        <p class="text-gray-400">🎮 游戏加载区域（需要后端支持）</p>
+                                    </div>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLoginModal() {
+            return `
+                <div class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+                    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8">
+                        <div class="text-center mb-8">
+                            <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-pink-500 rounded-xl mx-auto mb-4 flex items-center justify-center">
+                                <span class="text-white font-bold text-2xl">G</span>
+                            </div>
+                            <h1 class="text-2xl font-bold text-gray-800">游戏互评平台</h1>
+                            <p class="text-gray-500 mt-2">登录您的账户</p>
+                        </div>
+                        <form id="loginForm" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">学号</label>
+                                <input type="text" id="studentId" 
+                                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    placeholder="请输入学号" required />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">密码</label>
+                                <input type="password" id="password" 
+                                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    placeholder="请输入密码" required />
+                            </div>
+                            <button type="submit" class="w-full py-3 bg-gradient-to-r from-blue-500 to-pink-500 text-white rounded-lg font-medium hover:from-blue-600 hover:to-pink-600 transition-colors">
+                                登录
+                            </button>
+                        </form>
+                        <div class="mt-6 text-center">
+                            <p class="text-gray-500 text-sm">测试账号：任意学号 + 任意密码</p>
+                        </div>
+                        <button onclick="closeLoginModal()" class="mt-4 w-full py-2 text-gray-500 hover:text-gray-700">
+                            取消
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 事件处理
+        function attachEventListeners() {
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) {
+                loginForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const studentId = document.getElementById('studentId').value;
+                    const password = document.getElementById('password').value;
+                    if (studentId && password) {
+                        state.user = { studentId, name: '测试用户', role: 'student' };
+                        state.showLogin = false;
+                        render();
+                    }
+                });
+            }
+        }
+
+        function setActiveTab(tab) {
+            state.activeTab = tab;
+            render();
+        }
+
+        function handleCardClick(gameId) {
+            const games = state.activeTab === 'preheat' ? state.preheatGames : state.publishedGames;
+            state.selectedGame = games.find(g => g.id === gameId);
+            render();
+        }
+
+        function closeModal() {
+            state.selectedGame = null;
+            render();
+        }
+
+        function handleInterest(gameId) {
+            if (!state.user) {
+                state.showLogin = true;
+                render();
+                return;
+            }
+            
+            if (state.interestedGames.has(gameId)) {
+                state.interestedGames.delete(gameId);
+                state.preheatGames = state.preheatGames.map(g => 
+                    g.id === gameId ? {...g, interest_count: g.interest_count - 1} : g
+                );
+            } else {
+                state.interestedGames.add(gameId);
+                state.preheatGames = state.preheatGames.map(g => 
+                    g.id === gameId ? {...g, interest_count: g.interest_count + 1} : g
+                );
+            }
+            render();
+        }
+
+        function handleShowLogin() {
+            state.showLogin = true;
+            render();
+        }
+
+        function closeLoginModal() {
+            state.showLogin = false;
+            render();
+        }
+
+        function handleLogout() {
+            state.user = null;
+            state.interestedGames.clear();
+            render();
+        }
+
+        // 初始化
+        render();
+    </script>
+</body>
+</html>
